@@ -5,7 +5,7 @@
 - **Lớp:** K24-CNTT03
 - **Link repository:** https://github.com/ThanhDZsudo/K24-Lop03_Frontend_DanhGiaNangLuc
 - **Hệ điều hành (Windows/macOS):** Windows
-- **Mã commit P2 đã nộp trước phút 90 (gõ `git log --oneline -1`):**
+- **Mã commit P2 đã nộp trước phút 90 (gõ `git log --oneline -1`):** fbd4e19
 - **Phiên bản Node.js (gõ `node -v`):** v22.18.0
 
 ## 4.1. Giao diện danh sách sản phẩm

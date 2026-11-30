@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/axiosClient.js';
 import ProductTable from '../components/ProductTable.jsx';
+import useDebounce from '../hooks/useDebounce.js';
 import useProductSearch from '../hooks/useProductSearch.js';
 
 const PAGE_SIZE = 15;
@@ -10,17 +11,36 @@ export default function ProductListPage({ showToast }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const urlQ = (searchParams.get('q') || '').trim();
+  const rawQParam = searchParams.get('q');
+  const urlQ = (rawQParam || '').trim();
   const urlCategory = searchParams.get('category') || '';
   const urlStatus = searchParams.get('status') || '';
   const rawPageParam = searchParams.get('page');
   const parsedPage = Number(rawPageParam);
   const page = Number.isInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
 
+  const [searchInput, setSearchInput] = useState(urlQ);
+  const [prevUrlQ, setPrevUrlQ] = useState(urlQ);
+  const [lastSubmittedQ, setLastSubmittedQ] = useState(null);
+  const [isSearchDirty, setIsSearchDirty] = useState(false);
+
+  const debouncedSearch = useDebounce(searchInput, 450);
+
   const [categories, setCategories] = useState([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+
+  if (urlQ !== prevUrlQ) {
+    setPrevUrlQ(urlQ);
+    if (urlQ === lastSubmittedQ) {
+      setLastSubmittedQ(null);
+    } else {
+      setLastSubmittedQ(null);
+      setSearchInput(urlQ);
+      setIsSearchDirty(false);
+    }
+  }
 
   function updateUrl(overrides = {}, replace = false) {
     const nextQ = overrides.q !== undefined ? overrides.q.trim() : urlQ;
@@ -40,6 +60,16 @@ export default function ProductListPage({ showToast }) {
   }
 
   useEffect(() => {
+    if (!isSearchDirty || debouncedSearch !== searchInput) return;
+    const trimmed = debouncedSearch.trim();
+    setIsSearchDirty(false);
+    if (trimmed !== urlQ) {
+      setLastSubmittedQ(trimmed);
+      updateUrl({ q: trimmed, page: 1 });
+    }
+  }, [debouncedSearch, isSearchDirty, searchInput, urlQ]);
+
+  useEffect(() => {
     if (categories.length > 0) return;
     const controller = new AbortController();
     api
@@ -50,10 +80,19 @@ export default function ProductListPage({ showToast }) {
   }, [reloadKey, categories.length]);
 
   useEffect(() => {
-    if (rawPageParam !== null && (!Number.isInteger(parsedPage) || parsedPage < 1)) {
-      updateUrl({ page: 1 }, true);
+    const hasInvalidPage =
+      rawPageParam !== null && (!Number.isInteger(parsedPage) || parsedPage < 1);
+    const hasWhitespaceOnlyQ = rawQParam !== null && rawQParam.trim() === '';
+    if (hasInvalidPage || hasWhitespaceOnlyQ) {
+      updateUrl(
+        {
+          ...(hasWhitespaceOnlyQ ? { q: '' } : {}),
+          ...(hasInvalidPage ? { page: 1 } : {}),
+        },
+        true,
+      );
     }
-  }, [rawPageParam, parsedPage]);
+  }, [rawPageParam, parsedPage, rawQParam]);
 
   const {
     data: products,
@@ -118,6 +157,48 @@ export default function ProductListPage({ showToast }) {
         >
           Thêm sản phẩm
         </button>
+      </div>
+
+      <div className="filter-bar">
+        <input
+          type="text"
+          className="filter-input"
+          data-testid="search-input"
+          aria-label="Tìm kiếm theo tên hoặc SKU"
+          placeholder="Tìm theo tên hoặc SKU..."
+          value={searchInput}
+          onChange={(e) => {
+            setSearchInput(e.target.value);
+            setIsSearchDirty(true);
+          }}
+        />
+
+        <select
+          className="filter-select"
+          data-testid="category-filter"
+          aria-label="Lọc theo danh mục"
+          value={urlCategory}
+          onChange={(e) => updateUrl({ category: e.target.value, page: 1 })}
+        >
+          <option value="">Tất cả</option>
+          {categories.map((cat) => (
+            <option key={cat.id} value={cat.id}>
+              {cat.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className="filter-select"
+          data-testid="status-filter"
+          aria-label="Lọc theo trạng thái"
+          value={urlStatus}
+          onChange={(e) => updateUrl({ status: e.target.value, page: 1 })}
+        >
+          <option value="">Tất cả</option>
+          <option value="active">Đang bày bán</option>
+          <option value="inactive">Tạm ngưng bán</option>
+        </select>
       </div>
 
       {loading && (
