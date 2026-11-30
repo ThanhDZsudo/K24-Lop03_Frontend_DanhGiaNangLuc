@@ -26,6 +26,7 @@ body {
 
 .page-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -358,6 +359,7 @@ body {
     background: transparent;
     box-shadow: none;
     border-radius: 0;
+    overflow: visible;
   }
 
   .product-table thead {
@@ -386,9 +388,12 @@ body {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
+    min-width: 0;
     padding: 7px 0;
     border-bottom: none;
     text-align: right;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 
   .product-table td::before {

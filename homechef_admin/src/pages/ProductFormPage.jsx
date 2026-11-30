@@ -41,13 +41,12 @@ export default function ProductFormPage({ showToast }) {
       }
 
       try {
-        const catRes = await api.get('/categories', { signal: controller.signal });
-        setCategories(catRes.data);
-
         if (isEdit) {
-          const prodRes = await api.get(`/products/${id}`, {
-            signal: controller.signal,
-          });
+          const [catRes, prodRes] = await Promise.all([
+            api.get('/categories', { signal: controller.signal }),
+            api.get(`/products/${id}`, { signal: controller.signal }),
+          ]);
+          setCategories(catRes.data);
           const p = prodRes.data;
           setForm({
             name: p.name ?? '',
@@ -57,6 +56,9 @@ export default function ProductFormPage({ showToast }) {
             stock: p.stock !== undefined && p.stock !== null ? String(p.stock) : '',
             status: p.status ?? 'active',
           });
+        } else {
+          const catRes = await api.get('/categories', { signal: controller.signal });
+          setCategories(catRes.data);
         }
       } catch (err) {
         if (axios.isCancel(err) || controller.signal.aborted) return;
@@ -95,10 +97,10 @@ export default function ProductFormPage({ showToast }) {
     const trimmedName = form.name.trim();
 
     if (trimmedName.length < 3 || trimmedName.length > 100) {
-      nextErrors.name = 'Tên sản phẩm từ 3- 100 ký tự';
+      nextErrors.name = 'Tên sản phẩm từ 3 đến 100 ký tự';
     }
-    if (!/^[A-Z]{3}-\d{4}$/.test(form.sku)) {
-      nextErrors.sku = 'SKU phải đúng dạng ABC-1234';
+    if (!/^[A-Z]{3}\d{5}$/.test(form.sku)) {
+      nextErrors.sku = 'SKU phải đúng dạng ABC12345 (3 chữ in hoa viết liền 5 chữ số)';
     }
     if (!form.category) {
       nextErrors.category = 'Vui lòng chọn danh mục';
@@ -133,6 +135,7 @@ export default function ProductFormPage({ showToast }) {
       return;
     }
 
+    setErrors({});
     setSubmitting(true);
     setFormError('');
 
@@ -157,7 +160,13 @@ export default function ProductFormPage({ showToast }) {
     } catch (err) {
       const status = err.response?.status;
       const data = err.response?.data;
-      if ((status === 400 || status === 409) && data?.field) {
+      if (status === 409) {
+        const field = data?.field || 'sku';
+        setErrors((prev) => ({
+          ...prev,
+          [field]: data?.message || 'SKU đã tồn tại',
+        }));
+      } else if (status === 400 && data?.field) {
         setErrors((prev) => ({ ...prev, [data.field]: data.message }));
       } else if (status === 404) {
         setNotFound(true);
@@ -174,6 +183,33 @@ export default function ProductFormPage({ showToast }) {
       <div className="page-container">
         <div className="state-box" data-testid="loading">
           Đang tải thông tin sản phẩm...
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound) {
+    return (
+      <div className="page-container">
+        <div className="page-header">
+          <h1>Sửa sản phẩm</h1>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => navigate('/products')}
+          >
+            Quay lại
+          </button>
+        </div>
+        <div className="state-box error-box">
+          <p data-testid="error-message">Không tìm thấy sản phẩm</p>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => navigate('/products')}
+          >
+            Về danh sách
+          </button>
         </div>
       </div>
     );
@@ -222,7 +258,7 @@ export default function ProductFormPage({ showToast }) {
             id="sku"
             name="sku"
             type="text"
-            placeholder="VD: KEY-0001"
+            placeholder="VD: NOC00001"
             value={form.sku}
             onChange={handleChange}
           />
@@ -297,8 +333,8 @@ export default function ProductFormPage({ showToast }) {
             value={form.status}
             onChange={handleChange}
           >
-            <option value="active">Đang bán</option>
-            <option value="inactive">Ngừng bán</option>
+            <option value="active">Đang bày bán</option>
+            <option value="inactive">Tạm ngưng bán</option>
           </select>
           {errors.status && (
             <p className="field-error" data-testid="field-error-status">

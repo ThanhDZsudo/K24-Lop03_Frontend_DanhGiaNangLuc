@@ -4,7 +4,7 @@ import api from '../api/axiosClient.js';
 import ProductTable from '../components/ProductTable.jsx';
 import useProductSearch from '../hooks/useProductSearch.js';
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 15;
 
 export default function ProductListPage({ showToast }) {
   const navigate = useNavigate();
@@ -17,24 +17,10 @@ export default function ProductListPage({ showToast }) {
   const parsedPage = Number(rawPageParam);
   const page = Number.isInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
 
-  const [setSearchInput] = useState(urlQ);
-  const [prevUrlQ, setPrevUrlQ] = useState(urlQ);
-  const [lastSubmittedQ, setLastSubmittedQ] = useState(null);
-
   const [categories, setCategories] = useState([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
-
-  if (urlQ !== prevUrlQ) {
-    setPrevUrlQ(urlQ);
-    if (urlQ === lastSubmittedQ) {
-      setLastSubmittedQ(null);
-    } else {
-      setLastSubmittedQ(null);
-      setSearchInput(urlQ);
-    }
-  }
 
   function updateUrl(overrides = {}, replace = false) {
     const nextQ = overrides.q !== undefined ? overrides.q.trim() : urlQ;
@@ -54,13 +40,14 @@ export default function ProductListPage({ showToast }) {
   }
 
   useEffect(() => {
+    if (categories.length > 0) return;
     const controller = new AbortController();
     api
       .get('/categories', { signal: controller.signal })
       .then((res) => setCategories(res.data))
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [reloadKey, categories.length]);
 
   useEffect(() => {
     if (rawPageParam !== null && (!Number.isInteger(parsedPage) || parsedPage < 1)) {

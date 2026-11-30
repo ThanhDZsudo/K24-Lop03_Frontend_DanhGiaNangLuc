@@ -22,7 +22,7 @@ export default function ProductRow({ product, categoryMap, onDelete }) {
       <td data-label="Giá">{formattedPrice}</td>
       <td data-label="Tồn kho">
         {product.stock === 0 ? (
-          <span className="stock-empty">Hết hàng</span>
+          <span className="stock-empty">Cháy hàng</span>
         ) : (
           product.stock
         )}
@@ -32,7 +32,7 @@ export default function ProductRow({ product, categoryMap, onDelete }) {
           data-testid="product-status"
           className={isActive ? 'status-badge active' : 'status-badge inactive'}
         >
-          {isActive ? 'Đang bán' : 'Ngừng bán'}
+          {isActive ? 'Đang bày bán' : 'Tạm ngưng bán'}
         </span>
       </td>
       <td data-label="Thao tác">
